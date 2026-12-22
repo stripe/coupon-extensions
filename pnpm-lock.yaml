@@ -95,6 +95,16 @@ importers:
         specifier: ^1.0.2
         version: 1.0.2(typescript@5.9.3)
 
+  extensions/price_interval_percent_off:
+    dependencies:
+      '@stripe/extensibility-sdk':
+        specifier: 4.0.0
+        version: 4.0.0(typescript@5.9.3)
+    devDependencies:
+      '@stripe/extensibility-language-server':
+        specifier: ^1.0.2
+        version: 1.0.2(typescript@5.9.3)
+
   extensions/price_targeted_amount_off:
     dependencies:
       '@stripe/extensibility-sdk':

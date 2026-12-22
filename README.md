@@ -1,4 +1,4 @@
-# Stripe coupon extensions
+# Stripe Coupon Extensions
 
 Official first-party Stripe App containing reference implementations for custom coupon and discounting extensions.
 
@@ -8,34 +8,34 @@ These extensions implement the `commerce.discount_calculation` interface, allowi
 
 ## Documentation
 
-- [Stripe authored scripts](https://docs.stripe.com/billing/scripts/stripe-authored/discount-calculation) — Additional documentation on these Stripe Authored Scripts 
-- [Authoring your own scripts](https://docs.stripe.com/billing/scripts/discount-calculation) — Step by step guide on creating your own custom coupons.
-- [Stripe apps framework](https://docs.stripe.com/stripe-apps) — Apps, extension packaging, manifests, and distribution.
+- [Discount Calculation Extensions Interface](https://stripe.com/docs) — Architecture and calculation semantics.
+- [Stripe Apps Framework](https://stripe.com/docs) — Extension packaging, manifests, and distribution.
 
 ---
 
-## Available extensions
+## Available Extensions
 
-| Extension                      | Interface                       | Description                                                                                 |
-| :----------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------ |
-| **Percent off up to maximum**  | `commerce.discount_calculation` | Applies a percentage discount to the invoice total, capped at a specified monetary ceiling. |
-| **BOGO & quantity promos**     | `commerce.discount_calculation` | Configures buy-X-get-Y promotional logic based on matching product metadata.                |
-| **Price-targeted percent off** | `commerce.discount_calculation` | Applies a percentage discount strictly to line items with matching price metadata.          |
-| **Price-targeted amount off**  | `commerce.discount_calculation` | Deducts a fixed monetary amount per matching line item based on price metadata.             |
+| Extension                      | Interface                       | Description                                                                                  |
+| :----------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------- |
+| **Percent Off Up to Maximum**  | `commerce.discount_calculation` | Applies a percentage discount to the invoice total, capped at a specified monetary ceiling.  |
+| **BOGO & Quantity Promos**     | `commerce.discount_calculation` | Configures buy-X-get-Y promotional logic based on matching product metadata.                 |
+| **Price-Targeted Percent Off** | `commerce.discount_calculation` | Applies a percentage discount strictly to line items with matching price metadata.           |
+| **Price-Targeted Amount Off**  | `commerce.discount_calculation` | Deducts a fixed monetary amount per matching line item based on price metadata.              |
+| **Price Interval Percent Off** | `commerce.discount_calculation` | Applies a percentage discount only to line items whose prices bill on a configured interval. |
 
 ---
 
-### 1. Percent off up to maximum
+### 1. Percent Off Up to Maximum
 
 Calculates `percentageDiscount` against the gross invoice total and caps the resulting discount at `maximumDiscount`.
 
-> **Currency requirement:** `maximumDiscount` must match the invoice currency. A currency mismatch results in `$0` applied discount.
+> **Currency Requirement:** `maximumDiscount` must match the invoice currency. A currency mismatch results in `$0` applied discount.
 
 - **Example:** On a 20% discount with a $50 maximum:
   - $100 invoice total --> **$20 discount**
   - $500 invoice total --> **$50 discount** (capped)
 
-#### Configuration schema
+#### Configuration Schema
 
 | Field                | Type              | Description                                                        |
 | :------------------- | :---------------- | :----------------------------------------------------------------- |
@@ -44,7 +44,7 @@ Calculates `percentageDiscount` against the gross invoice total and caps the res
 
 ---
 
-### 2. BOGO & quantity promos
+### 2. BOGO & Quantity Promos
 
 Filters products via exact metadata key/value matching. Quantities are aggregated by product ID, and promotional logic applies independently per matching product. When a product has multiple effective unit prices, discounts apply to the lowest unit cost first.
 
@@ -53,7 +53,7 @@ Filters products via exact metadata key/value matching. Quantities are aggregate
   - Purchase **4 or 5 units** --> 1 or 2 free units discounted
   - Purchase **6+ units** --> 2 free units discounted (capped at `freeQuantity`)
 
-#### Configuration schema
+#### Configuration Schema
 
 | Field                   | Type      | Description                                                   |
 | :---------------------- | :-------- | :------------------------------------------------------------ |
@@ -65,11 +65,11 @@ Filters products via exact metadata key/value matching. Quantities are aggregate
 
 ---
 
-### 3. Price-targeted percent off
+### 3. Price-Targeted Percent Off
 
 Evaluates invoice line items using exact metadata key/value matching against the line's corresponding price object. Applies `percentageOff` to each qualifying line item subtotal and returns the sum as the total invoice discount.
 
-#### Configuration schema
+#### Configuration Schema
 
 | Field                   | Type         | Description                                                        |
 | :---------------------- | :----------- | :----------------------------------------------------------------- |
@@ -80,13 +80,13 @@ Evaluates invoice line items using exact metadata key/value matching against the
 
 ---
 
-### 4. Price-targeted amount off
+### 4. Price-Targeted Amount Off
 
 Evaluates invoice line items using exact metadata key/value matching against the line's corresponding price object. Applies `fixedAmountOff` once per qualifying line (capped at that line's individual subtotal) and returns the aggregated discount total.
 
 > **Currency Requirement:** `fixedAmountOff` must match the invoice currency.
 
-#### Configuration schema
+#### Configuration Schema
 
 | Field                   | Type              | Description                                   |
 | :---------------------- | :---------------- | :-------------------------------------------- |
@@ -97,14 +97,34 @@ Evaluates invoice line items using exact metadata key/value matching against the
 
 ---
 
-## Development setup
+### 5. Price Interval Percent Off
+
+Applies `percentageOff` to each invoice line item whose price bills on the configured `interval` and `intervalCount` (for example, every month, every 3 months, or every year) and returns the sum as the total invoice discount. No price metadata is required. Use the coupon's duration to control how long the offer runs.
+
+Both values must match the price exactly: 1 month doesn't match 4 weeks or 30 days, and 12 months doesn't match 1 year. Usage-based (metered) prices on the configured interval are discounted. Prices on other intervals, one-time prices, and line items without a price contribute nothing to the discount.
+
+> **Billing Period Requirement:** The billing period must be between 1 day and 3 years (at most 1095 days, 156 weeks, 36 months, or 3 years), matching what Stripe allows for prices. An out-of-range period results in `$0` applied discount.
+
+- **Example:** On a 25% discount with `interval: month` and `intervalCount: 1`, an invoice with a $20/month plan, a $200/year add-on, and a $50 one-time setup fee --> **$5 discount**
+
+#### Configuration Schema
+
+| Field           | Type         | Description                                                           |
+| :-------------- | :----------- | :-------------------------------------------------------------------- |
+| `percentageOff` | `Percentage` | Discount rate as a decimal float between `0` and `1` (0% to 100%).    |
+| `interval`      | `String`     | Price interval to target: `day`, `week`, `month`, or `year`.          |
+| `intervalCount` | `Integer`    | Number of intervals in the billing period, such as `3` for quarterly. |
+
+---
+
+## Development Setup
 
 ### Prerequisites
 
 - **Node.js:** `>= 20.0.0`
 - **pnpm:** `>= 10.0.0`
 
-### Installation & commands
+### Installation & Commands
 
 ```bash
 # Install workspace dependencies
