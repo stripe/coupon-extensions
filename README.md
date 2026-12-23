@@ -8,7 +8,7 @@ These extensions implement the `commerce.discount_calculation` interface, allowi
 
 ## Documentation
 
-- [Stripe authored scripts](https://docs.stripe.com/billing/scripts/stripe-authored/discount-calculation) — Additional documentation on these Stripe Authored Scripts 
+- [Stripe authored scripts](https://docs.stripe.com/billing/scripts/stripe-authored/discount-calculation) — Additional documentation on these Stripe Authored Scripts
 - [Authoring your own scripts](https://docs.stripe.com/billing/scripts/discount-calculation) — Step by step guide on creating your own custom coupons.
 - [Stripe apps framework](https://docs.stripe.com/stripe-apps) — Apps, extension packaging, manifests, and distribution.
 
@@ -16,12 +16,13 @@ These extensions implement the `commerce.discount_calculation` interface, allowi
 
 ## Available extensions
 
-| Extension                      | Interface                       | Description                                                                                 |
-| :----------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------ |
-| **Percent off up to maximum**  | `commerce.discount_calculation` | Applies a percentage discount to the invoice total, capped at a specified monetary ceiling. |
-| **BOGO & quantity promos**     | `commerce.discount_calculation` | Configures buy-X-get-Y promotional logic based on matching product metadata.                |
-| **Price-targeted percent off** | `commerce.discount_calculation` | Applies a percentage discount strictly to line items with matching price metadata.          |
-| **Price-targeted amount off**  | `commerce.discount_calculation` | Deducts a fixed monetary amount per matching line item based on price metadata.             |
+| Extension                      | Interface                       | Description                                                                                  |
+| :----------------------------- | :------------------------------ | :------------------------------------------------------------------------------------------- |
+| **Percent off up to maximum**  | `commerce.discount_calculation` | Applies a percentage discount to the invoice total, capped at a specified monetary ceiling.  |
+| **BOGO & quantity promos**     | `commerce.discount_calculation` | Configures buy-X-get-Y promotional logic based on matching product metadata.                 |
+| **Price-targeted percent off** | `commerce.discount_calculation` | Applies a percentage discount strictly to line items with matching price metadata.           |
+| **Price-targeted amount off**  | `commerce.discount_calculation` | Deducts a fixed monetary amount per matching line item based on price metadata.              |
+| **Price interval percent off** | `commerce.discount_calculation` | Applies a percentage discount only to line items whose prices bill on a configured interval. |
 
 ---
 
@@ -94,6 +95,26 @@ Evaluates invoice line items using exact metadata key/value matching against the
 | `metadataMatcher`       | `Object`          | Price metadata filtering rules.               |
 | `metadataMatcher.key`   | `String`          | Target price metadata key.                    |
 | `metadataMatcher.value` | `String`          | Target price metadata value (exact match).    |
+
+---
+
+### 5. Price interval percent off
+
+Applies `percentageOff` to each invoice line item whose price bills on the configured `interval` and `intervalCount` (for example, every month, every 3 months, or every year) and returns the sum as the total invoice discount. No price metadata is required. Use the coupon's duration to control how long the offer runs.
+
+Both values must match the price exactly: 1 month doesn't match 4 weeks or 30 days, and 12 months doesn't match 1 year. Usage-based (metered) prices on the configured interval are discounted. Prices on other intervals, one-time prices, and line items without a price contribute nothing to the discount.
+
+> **Billing period requirement:** The billing period must be between 1 day and 3 years (at most 1095 days, 156 weeks, 36 months, or 3 years), matching what Stripe allows for prices. An out-of-range period results in `$0` applied discount.
+
+- **Example:** On a 25% discount with `interval: month` and `intervalCount: 1`, an invoice with a $20/month plan, a $200/year add-on, and a $50 one-time setup fee --> **$5 discount**
+
+#### Configuration schema
+
+| Field           | Type         | Description                                                           |
+| :-------------- | :----------- | :-------------------------------------------------------------------- |
+| `percentageOff` | `Percentage` | Discount rate as a decimal float between `0` and `1` (0% to 100%).    |
+| `interval`      | `String`     | Price interval to target: `day`, `week`, `month`, or `year`.          |
+| `intervalCount` | `Integer`    | Number of intervals in the billing period, such as `3` for quarterly. |
 
 ---
 
